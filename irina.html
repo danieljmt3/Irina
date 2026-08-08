@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>La Sala de Lectura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600;9..144,700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --ink-navy: #12162A;
+    --ink-navy-2: #1B2038;
+    --page-cream: #EEE4CB;
+    --page-cream-2: #E7DABB;
+    --ink-text: #241F1A;
+    --brass: #C9A464;
+    --brass-deep: #A9803F;
+    --verdigris: #4F7D75;
+    --verdigris-2: #3C625B;
+    --muted: #8D93AE;
+    --danger: #B25B4B;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    background: radial-gradient(ellipse at 20% 0%, #1c2140 0%, var(--ink-navy) 55%);
+    color: var(--page-cream);
+    font-family: 'Inter', sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+  }
+
+  /* ---------- Top masthead ---------- */
+  header{
+    padding: 22px 32px 14px;
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    border-bottom: 1px solid rgba(201,164,100,0.18);
+  }
+  header .brand{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size: 22px;
+    letter-spacing: 0.02em;
+    color: var(--page-cream);
+  }
+  header .brand em{
+    font-style: italic;
+    color: var(--brass);
+    font-weight: 500;
+  }
+  header .tag{
+    font-size:12px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* ---------- Layout ---------- */
+  .app{
+    flex:1;
+    display:grid;
+    grid-template-columns: 220px 1fr;
+    gap: 0;
+    min-height:0;
+  }
+
+  /* ---------- Shelf (sidebar) ---------- */
+  .shelf{
+    padding: 24px 16px;
+    border-right: 1px solid rgba(201,164,100,0.16);
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    overflow-y:auto;
+  }
+  .shelf-label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.12em;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .spine{
+    position:relative;
+    display:flex;
+    align-items:center;
+    height: 118px;
+    border-radius: 4px;
+    padding: 10px 8px;
+    cursor:pointer;
+    color: var(--page-cream);
+    font-family:'Fraunces', serif;
+    font-size: 13px;
+    font-weight:500;
+    line-height:1.25;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    border: 1px solid rgba(0,0,0,0.2);
+    box-shadow: inset 2px 0 0 rgba(255,255,255,0.08), 2px 2px 6px rgba(0,0,0,0.3);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .spine:hover{ transform: translateX(2px); }
+  .spine.active{
+    outline: 2px solid var(--brass);
+    outline-offset: 2px;
+  }
+  .spine .spine-progress{
+    position:absolute;
+    bottom:6px; left:0; right:0;
+    height:3px;
+    background: rgba(0,0,0,0.25);
+    writing-mode: horizontal-tb;
+  }
+  .spine .spine-progress i{
+    display:block; height:100%;
+    background: var(--brass);
+  }
+  .add-book{
+    margin-top:6px;
+    border: 1.5px dashed rgba(201,164,100,0.4);
+    border-radius: 6px;
+    padding: 14px 8px;
+    text-align:center;
+    font-size: 13px;
+    color: var(--brass);
+    cursor:pointer;
+    font-weight:500;
+  }
+  .add-book:hover{ background: rgba(201,164,100,0.08); }
+  #file-input{ display:none; }
+  .empty-shelf{
+    font-size:12.5px;
+    color: var(--muted);
+    line-height:1.5;
+    padding: 4px 2px;
+  }
+
+  /* ---------- Reading room (main) ---------- */
+  .room{
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+    padding: 28px 40px 22px;
+  }
+  .book-meta{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    margin-bottom: 14px;
+  }
+  .book-meta h1{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size: 26px;
+    margin:0;
+    color: var(--page-cream);
+  }
+  .book-meta .pageno{
+    font-size:13px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .page-frame{
+    flex:1;
+    min-height:0;
+    background: linear-gradient(180deg, var(--page-cream), var(--page-cream-2));
+    border-radius: 3px;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(0,0,0,0.06);
+    position:relative;
+    overflow:hidden;
+  }
+  .page-frame::before{
+    content:"";
+    position:absolute; left:0; top:0; bottom:0; width:46px;
+    background: linear-gradient(90deg, rgba(0,0,0,0.10), rgba(0,0,0,0));
+  }
+  .page-scroll{
+    height:100%;
+    overflow-y:auto;
+    padding: 40px 56px 40px 72px;
+  }
+  .page-scroll p, .page-text{
+    font-family:'Source Serif 4', serif;
+    font-size: 19px;
+    line-height: 1.85;
+    color: var(--ink-text);
+    max-width: 68ch;
+  }
+  .word{
+    transition: background-color .08s ease;
+    border-radius: 3px;
+    padding: 0 1px;
+  }
+  .word.lit{
+    background: var(--brass);
+    box-shadow: 0 0 0 4px rgba(201,164,100,0.35);
+  }
+  .placeholder{
+    height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:10px;
+    color: #6b6350;
+    font-family:'Fraunces', serif;
+    text-align:center;
+    padding: 40px;
+  }
+  .placeholder .big{ font-size:20px; font-weight:600; }
+  .placeholder .small{ font-family:'Inter',sans-serif; font-size:13px; color:#948a70; max-width:320px; }
+
+  /* ---------- Transport controls ---------- */
+  .transport{
+    margin-top: 18px;
+    display:flex;
+    align-items:center;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  .transport-cluster{
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .ctrl-btn{
+    width:42px; height:42px;
+    border-radius: 50%;
+    border: 1px solid rgba(201,164,100,0.35);
+    background: rgba(255,255,255,0.03);
+    color: var(--page-cream);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    font-size:16px;
+    transition: background .15s ease, transform .1s ease;
+  }
+  .ctrl-btn:hover{ background: rgba(201,164,100,0.14); }
+  .ctrl-btn:active{ transform: scale(0.94); }
+  .ctrl-btn.main{
+    width:52px; height:52px;
+    background: var(--brass);
+    color: var(--ink-navy);
+    border: none;
+    font-size:19px;
+  }
+  .ctrl-btn.main:hover{ background: var(--brass-deep); }
+  .ctrl-btn:disabled{ opacity:0.35; cursor:not-allowed; }
+
+  .divider{ width:1px; height:28px; background: rgba(201,164,100,0.2); }
+
+  .field{
+    display:flex; flex-direction:column; gap:4px;
+    font-size:11px; color: var(--muted);
+    letter-spacing:0.04em;
+  }
+  .field select, .field input[type=range]{
+    accent-color: var(--brass);
+  }
+  select{
+    background: var(--ink-navy-2);
+    color: var(--page-cream);
+    border: 1px solid rgba(201,164,100,0.25);
+    border-radius: 5px;
+    padding: 6px 8px;
+    font-size:12.5px;
+    font-family:'Inter',sans-serif;
+    max-width: 180px;
+  }
+  input[type=range]{ width:110px; }
+
+  .status-line{
+    margin-left:auto;
+    font-size:12px;
+    color: var(--verdigris);
+    font-family:'Inter',sans-serif;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .status-dot{
+    width:7px;height:7px;border-radius:50%;
+    background: var(--muted);
+  }
+  .status-dot.reading{ background: var(--verdigris); box-shadow: 0 0 0 3px rgba(79,125,117,0.3); }
+
+  ::-webkit-scrollbar{ width:9px; }
+  ::-webkit-scrollbar-thumb{ background: rgba(201,164,100,0.35); border-radius:6px; }
+  ::-webkit-scrollbar-track{ background: transparent; }
+
+  @media (max-width: 760px){
+    .app{ grid-template-columns: 1fr; }
+    .shelf{ flex-direction:row; overflow-x:auto; border-right:none; border-bottom:1px solid rgba(201,164,100,0.16); }
+    .spine{ height:90px; min-width: 46px; }
+    .room{ padding: 20px 18px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">La Sala de <em>Lectura</em></div>
+  <div class="tag">tus PDF, en voz alta</div>
+</header>
+
+<div class="app">
+  <aside class="shelf" id="shelf">
+    <div class="shelf-label">Tu estantería</div>
+    <div id="shelf-list"></div>
+    <label class="add-book" for="file-input">+ Subir libro (PDF)</label>
+    <input type="file" id="file-input" accept="application/pdf" multiple>
+  </aside>
+
+  <main class="room">
+    <div class="book-meta">
+      <h1 id="book-title">Ninguna selección</h1>
+      <div class="pageno" id="page-indicator">—</div>
+    </div>
+
+    <div class="page-frame">
+      <div class="page-scroll" id="page-scroll">
+        <div class="placeholder" id="placeholder">
+          <div class="big">La página está en blanco</div>
+          <div class="small">Sube un PDF para empezar. Cada libro aparece como un lomo en la estantería de la izquierda.</div>
+        </div>
+        <div class="page-text" id="page-text" style="display:none;"></div>
+      </div>
+    </div>
+
+    <div class="transport">
+      <div class="transport-cluster">
+        <button class="ctrl-btn" id="prev-page" title="Página anterior" disabled>&#8592;</button>
+        <button class="ctrl-btn main" id="play-pause" title="Reproducir" disabled>&#9658;</button>
+        <button class="ctrl-btn" id="stop-btn" title="Detener" disabled>&#9632;</button>
+        <button class="ctrl-btn" id="next-page" title="Página siguiente" disabled>&#8594;</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field">
+        Voz
+        <select id="voice-select"><option>Cargando voces…</option></select>
+      </div>
+
+      <div class="field">
+        Velocidad <span id="rate-label">1.0×</span>
+        <input type="range" id="rate-range" min="0.6" max="1.8" step="0.1" value="1">
+      </div>
+
+      <div class="status-line">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">En silencio</span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+const SPINE_COLORS = ['#4F7D75', '#A9803F', '#6B4F7D', '#7D4F52', '#3C625B', '#7A6A3C'];
+
+const state = {
+  books: [],       // {id, title, pages:[string], numPages, color}
+  activeBookId: null,
+  activePage: 1,
+  utterance: null,
+  isPaused: false,
+  isReading: false,
+  wordSpans: []
+};
+
+const els = {
+  fileInput: document.getElementById('file-input'),
+  shelfList: document.getElementById('shelf-list'),
+  bookTitle: document.getElementById('book-title'),
+  pageIndicator: document.getElementById('page-indicator'),
+  pageScroll: document.getElementById('page-scroll'),
+  placeholder: document.getElementById('placeholder'),
+  pageText: document.getElementById('page-text'),
+  playPause: document.getElementById('play-pause'),
+  stopBtn: document.getElementById('stop-btn'),
+  prevPage: document.getElementById('prev-page'),
+  nextPage: document.getElementById('next-page'),
+  voiceSelect: document.getElementById('voice-select'),
+  rateRange: document.getElementById('rate-range'),
+  rateLabel: document.getElementById('rate-label'),
+  statusDot: document.getElementById('status-dot'),
+  statusText: document.getElementById('status-text'),
+};
+
+function activeBook(){
+  return state.books.find(b => b.id === state.activeBookId) || null;
+}
+
+// ---------- Cargar PDF ----------
+els.fileInput.addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files);
+  for (const file of files){
+    await loadPdf(file);
+  }
+  e.target.value = '';
+});
+
+async function loadPdf(file){
+  const id = 'b' + Date.now() + Math.random().toString(36).slice(2,7);
+  const color = SPINE_COLORS[state.books.length % SPINE_COLORS.length];
+  const title = file.name.replace(/\.pdf$/i, '');
+  const book = { id, title, pages: [], numPages: 0, color };
+  state.books.push(book);
+  renderShelf();
+
+  try{
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    book.numPages = pdf.numPages;
+    for (let i = 1; i <= pdf.numPages; i++){
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const text = content.items.map(it => it.str).join(' ').replace(/\s+/g, ' ').trim();
+      book.pages.push(text || '(página sin texto extraíble)');
+    }
+    renderShelf();
+    if (!state.activeBookId) selectBook(id);
+  }catch(err){
+    console.error(err);
+    book.pages = ['No se pudo leer este PDF. Puede estar dañado o protegido.'];
+    book.numPages = 1;
+    renderShelf();
+  }
+}
+
+// ---------- Estantería ----------
+function renderShelf(){
+  els.shelfList.innerHTML = '';
+  if (state.books.length === 0){
+    const empty = document.createElement('div');
+    empty.className = 'empty-shelf';
+    empty.textContent = 'Vacía por ahora.';
+    els.shelfList.appendChild(empty);
+    return;
+  }
+  state.books.forEach(book => {
+    const spine = document.createElement('div');
+    spine.className = 'spine' + (book.id === state.activeBookId ? ' active' : '');
+    spine.style.background = `linear-gradient(180deg, ${book.color}, ${shade(book.color, -18)})`;
+    spine.title = book.title;
+    spine.textContent = book.title.length > 42 ? book.title.slice(0,40) + '…' : book.title;
+    spine.addEventListener('click', () => selectBook(book.id));
+
+    const prog = document.createElement('div');
+    prog.className = 'spine-progress';
+    const bar = document.createElement('i');
+    const pct = book.numPages ? (state.activePage && book.id === state.activeBookId ? (state.activePage/book.numPages*100) : 0) : 0;
+    bar.style.width = pct + '%';
+    prog.appendChild(bar);
+    spine.appendChild(prog);
+
+    els.shelfList.appendChild(spine);
+  });
+}
+
+function shade(hex, pct){
+  const n = parseInt(hex.slice(1),16);
+  let r = (n>>16)+Math.round(2.55*pct), g=((n>>8)&0xff)+Math.round(2.55*pct), b=(n&0xff)+Math.round(2.55*pct);
+  r=Math.max(0,Math.min(255,r)); g=Math.max(0,Math.min(255,g)); b=Math.max(0,Math.min(255,b));
+  return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+
+function selectBook(id){
+  stopReading();
+  state.activeBookId = id;
+  state.activePage = 1;
+  renderShelf();
+  renderPage();
+}
+
+// ---------- Página ----------
+function renderPage(){
+  const book = activeBook();
+  if (!book){
+    els.placeholder.style.display = 'flex';
+    els.pageText.style.display = 'none';
+    els.bookTitle.textContent = 'Ninguna selección';
+    els.pageIndicator.textContent = '—';
+    setTransportEnabled(false);
+    return;
+  }
+  els.placeholder.style.display = 'none';
+  els.pageText.style.display = 'block';
+  els.bookTitle.textContent = book.title;
+  els.pageIndicator.textContent = `Página ${state.activePage} de ${book.numPages}`;
+
+  const text = book.pages[state.activePage - 1] || '';
+  const words = text.split(/(\s+)/); // conserva espacios
+  els.pageText.innerHTML = '';
+  state.wordSpans = [];
+  words.forEach(w => {
+    if (w.trim() === ''){
+      els.pageText.appendChild(document.createTextNode(w));
+    } else {
+      const span = document.createElement('span');
+      span.className = 'word';
+      span.textContent = w;
+      els.pageText.appendChild(span);
+      state.wordSpans.push(span);
+    }
+  });
+  els.pageScroll.scrollTop = 0;
+
+  setTransportEnabled(true);
+  els.prevPage.disabled = state.activePage <= 1;
+  els.nextPage.disabled = state.activePage >= book.numPages;
+  renderShelf();
+}
+
+function setTransportEnabled(enabled){
+  els.playPause.disabled = !enabled;
+  els.stopBtn.disabled = !enabled;
+}
+
+document.getElementById('prev-page').addEventListener('click', () => {
+  stopReading();
+  state.activePage = Math.max(1, state.activePage - 1);
+  renderPage();
+});
+document.getElementById('next-page').addEventListener('click', () => {
+  stopReading();
+  const book = activeBook();
+  state.activePage = Math.min(book.numPages, state.activePage + 1);
+  renderPage();
+});
+
+// ---------- Voces ----------
+function populateVoices(){
+  const voices = speechSynthesis.getVoices();
+  if (!voices.length) return;
+  els.voiceSelect.innerHTML = '';
+  const spanish = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('es'));
+  const rest = voices.filter(v => !(v.lang && v.lang.toLowerCase().startsWith('es')));
+  [...spanish, ...rest].forEach((v, idx) => {
+    const opt = document.createElement('option');
+    opt.value = v.name;
+    opt.textContent = `${v.name} (${v.lang})`;
+    els.voiceSelect.appendChild(opt);
+  });
+}
+speechSynthesis.onvoiceschanged = populateVoices;
+populateVoices();
+
+els.rateRange.addEventListener('input', () => {
+  els.rateLabel.textContent = parseFloat(els.rateRange.value).toFixed(1) + '×';
+});
+
+// ---------- Lectura en voz alta ----------
+els.playPause.addEventListener('click', () => {
+  if (state.isReading && !state.isPaused){
+    speechSynthesis.pause();
+    state.isPaused = true;
+    updateStatus('En pausa', false);
+    els.playPause.innerHTML = '&#9658;';
+    return;
+  }
+  if (state.isPaused){
+    speechSynthesis.resume();
+    state.isPaused = false;
+    updateStatus('Leyendo…', true);
+    els.playPause.innerHTML = '&#10074;&#10074;';
+    return;
+  }
+  startReadingCurrentPage();
+});
+
+els.stopBtn.addEventListener('click', stopReading);
+
+function startReadingCurrentPage(){
+  const book = activeBook();
+  if (!book) return;
+  speechSynthesis.cancel();
+  const text = book.pages[state.activePage - 1] || '';
+
+  const utter = new SpeechSynthesisUtterance(text);
+  const voices = speechSynthesis.getVoices();
+  const chosen = voices.find(v => v.name === els.voiceSelect.value);
+  if (chosen) utter.voice = chosen;
+  utter.rate = parseFloat(els.rateRange.value);
+
+  utter.onboundary = (ev) => {
+    if (ev.name && ev.name !== 'word') return;
+    highlightAtCharIndex(text, ev.charIndex);
+  };
+  utter.onend = () => {
+    clearHighlight();
+    state.isReading = false;
+    state.isPaused = false;
+    els.playPause.innerHTML = '&#9658;';
+    updateStatus('En silencio', false);
+    if (state.activePage < book.numPages){
+      state.activePage += 1;
+      renderPage();
+      startReadingCurrentPage();
+    }
+  };
+  utter.onerror = () => {
+    updateStatus('No se pudo leer esta voz', false);
+    state.isReading = false;
+  };
+
+  state.utterance = utter;
+  state.isReading = true;
+  state.isPaused = false;
+  els.playPause.innerHTML = '&#10074;&#10074;';
+  updateStatus('Leyendo…', true);
+  speechSynthesis.speak(utter);
+}
+
+function stopReading(){
+  speechSynthesis.cancel();
+  state.isReading = false;
+  state.isPaused = false;
+  els.playPause.innerHTML = '&#9658;';
+  updateStatus('En silencio', false);
+  clearHighlight();
+}
+
+function highlightAtCharIndex(fullText, charIndex){
+  // Encuentra a qué palabra corresponde este índice de carácter
+  let count = 0;
+  for (let i = 0; i < state.wordSpans.length; i++){
+    const w = state.wordSpans[i].textContent;
+    const start = fullText.indexOf(w, count);
+    if (start !== -1 && start <= charIndex && charIndex < start + w.length + 1){
+      clearHighlight();
+      state.wordSpans[i].classList.add('lit');
+      state.wordSpans[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      count = start + w.length;
+      return;
+    }
+    if (start !== -1) count = start + w.length;
+  }
+}
+
+function clearHighlight(){
+  state.wordSpans.forEach(s => s.classList.remove('lit'));
+}
+
+function updateStatus(text, reading){
+  els.statusText.textContent = text;
+  els.statusDot.classList.toggle('reading', reading);
+}
+
+renderShelf();
+renderPage();
+</script>
+</body>
+</html>
